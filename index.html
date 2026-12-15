@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>کنترل هوشمند موجودی انبار</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f3f6f8;color:#1d2939;font-family:Tahoma,Arial,sans-serif}
+header{background:#145b45;color:white;padding:18px 5%;display:flex;justify-content:space-between;align-items:center;gap:12px}
+main{max-width:1180px;margin:24px auto;padding:0 16px}.panel,.card{background:white;border:1px solid #e3e8ee;border-radius:14px;padding:18px;margin-bottom:16px;box-shadow:0 2px 8px #1220330a}
+h1{font-size:20px;margin:0}h2{font-size:17px;margin:0 0 14px}.muted{color:#667085;font-size:12px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}.stat{font-size:25px;font-weight:bold;margin-top:8px}
+input,select,button{font:inherit;padding:11px;border:1px solid #d0d5dd;border-radius:8px;width:100%;background:white}
+button{background:#176b50;color:white;border:0;cursor:pointer;font-weight:bold}button.secondary{background:#e8f1ed;color:#145b45}button.danger{background:#b42318}
+form{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;align-items:end}
+table{width:100%;border-collapse:collapse;min-width:700px}th,td{text-align:right;padding:11px;border-bottom:1px solid #eaecf0;font-size:13px}th{background:#f8fafc}
+.tablewrap{overflow:auto}.tag{padding:5px 8px;border-radius:20px;background:#fff0e8;color:#b54708;font-size:12px}.tag.red{background:#fee4e2;color:#b42318}
+.hidden{display:none}.actions{display:flex;gap:8px;align-items:center}.actions button{width:auto;white-space:nowrap}.topline{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px}
+#message{margin:10px 0;color:#b42318;font-size:13px}.auth{max-width:430px;margin:60px auto}.auth form{grid-template-columns:1fr}
+@media(max-width:600px){header{align-items:flex-start;flex-direction:column}.topline{align-items:flex-start;flex-direction:column}}
+</style></head>
+<body>
+<header><h1>سامانه هوشمند کنترل موجودی انبار</h1><div class="actions"><span id="who" class="muted" style="color:white"></span><button id="logout" class="secondary hidden" onclick="logout()">خروج</button></div></header>
+<main>
+<section id="auth" class="panel auth">
+<h2>ورود / ایجاد حساب</h2><p class="muted">اولین حسابی که ساخته شود مدیر سامانه خواهد بود.</p>
+<form id="authForm"><input id="username" placeholder="نام کاربری" required minlength="3"><input id="password" type="password" placeholder="رمز عبور (حداقل ۸ کاراکتر)" required minlength="8"><div class="actions"><button type="button" onclick="auth('login')">ورود</button><button type="button" class="secondary" onclick="auth('register')">ایجاد حساب</button></div></form><div id="message"></div>
+</section>
+<section id="app" class="hidden">
+<div class="grid">
+<div class="card"><div class="muted">تعداد کل اقلام</div><div class="stat" id="total">۰</div></div>
+<div class="card"><div class="muted">اقلام نیازمند تأمین</div><div class="stat" id="alertCount" style="color:#b42318">۰</div></div>
+<div class="card"><div class="muted">اقلام بدون موجودی</div><div class="stat" id="zeroCount">۰</div></div>
+</div>
+<div class="panel"><div class="topline"><h2>ثبت / ویرایش کالا</h2><span class="muted">حداقل موجودی و موجودی هدف را برای هر قلم تعیین کنید.</span></div>
+<form id="itemForm">
+<input id="code" placeholder="کد کالا" required><input id="name" placeholder="نام کالا" required>
+<input id="unit" placeholder="واحد (کیلو، عدد، کیسه...)" value="عدد">
+<input id="stock" type="number" min="0" step="any" placeholder="موجودی فعلی" value="0">
+<input id="min_stock" type="number" min="0" step="any" placeholder="حداقل موجودی" value="0">
+<input id="target_stock" type="number" min="0" step="any" placeholder="موجودی هدف برای تأمین" value="0">
+<input id="location" placeholder="محل نگهداری / قفسه">
+<button type="submit">ذخیره کالا</button><button type="button" class="secondary" onclick="resetForm()">پاک کردن فرم</button>
+</form><div id="itemMsg" class="muted"></div></div>
+<div class="panel"><div class="topline"><h2>ثبت ورود و خروج</h2><span class="muted">هر گردش، موجودی را به‌روزرسانی می‌کند.</span></div>
+<form id="moveForm"><select id="moveItem" required></select><select id="kind"><option value="in">ورود به انبار</option><option value="out">خروج از انبار</option></select><input id="qty" type="number" min="0.001" step="any" placeholder="مقدار" required><input id="note" placeholder="شرح / شماره سند"><button>ثبت گردش</button></form><div id="moveMsg" class="muted"></div></div>
+<div class="panel"><div class="topline"><h2>هشدار تأمین فوری</h2><button class="secondary" onclick="loadAll()">به‌روزرسانی</button></div><div class="tablewrap"><table><thead><tr><th>کد</th><th>نام کالا</th><th>موجودی</th><th>حداقل</th><th>مقدار پیشنهادی تأمین</th><th>وضعیت</th></tr></thead><tbody id="alerts"></tbody></table></div></div>
+<div class="panel"><h2>فهرست موجودی</h2><div class="tablewrap"><table><thead><tr><th>کد</th><th>نام کالا</th><th>موجودی</th><th>حداقل</th><th>هدف</th><th>واحد</th><th>مکان</th><th>عملیات</th></tr></thead><tbody id="items"></tbody></table></div></div>
+<div class="panel"><h2>آخرین گردش‌های ثبت‌شده</h2><div class="tablewrap"><table><thead><tr><th>زمان</th><th>کالا</th><th>نوع</th><th>مقدار</th><th>کاربر</th><th>شرح</th></tr></thead><tbody id="movements"></tbody></table></div></div>
+</section></main>
+<script>
+let token=localStorage.getItem('wh_token'), items=[], editing=null;
+const $=id=>document.getElementById(id);
+function msg(id,t){$(id).textContent=t||''}
+async function api(path,opts={}){opts.headers={...(opts.headers||{}),...(token?{Authorization:'Bearer '+token}:{}),'Content-Type':'application/json'};let r=await fetch('/api'+path,opts);let d=await r.json().catch(()=>({}));if(!r.ok)throw Error(d.detail||'خطا در ارتباط با سرور');return d}
+async function auth(kind){try{let d=await api('/'+kind,{method:'POST',body:JSON.stringify({username:$('username').value,password:$('password').value})});if(kind==='login'){token=d.access_token;localStorage.setItem('wh_token',token);await showApp()}else msg('message','حساب ساخته شد. اکنون وارد شوید. نقش اولین حساب مدیر است.')}catch(e){msg('message',e.message)}}
+async function showApp(){try{let me=await api('/me');$('auth').classList.add('hidden');$('app').classList.remove('hidden');$('logout').classList.remove('hidden');$('who').textContent=me.username+' ('+(me.role==='admin'?'مدیر':'کاربر')+')';await loadAll()}catch(e){logout()}}
+function logout(){token=null;localStorage.removeItem('wh_token');$('auth').classList.remove('hidden');$('app').classList.add('hidden');$('logout').classList.add('hidden');$('who').textContent=''}
+function resetForm(){editing=null;$('itemForm').reset();$('unit').value='عدد';$('stock').value=0;$('min_stock').value=0;$('target_stock').value=0}
+function fillItem(id){let x=items.find(a=>a.id===id);if(!x)return;editing=id;for(let k of ['code','name','unit','stock','min_stock','target_stock','location'])$(k).value=x[k]??'';window.scrollTo({top:0,behavior:'smooth'})}
+$('itemForm').onsubmit=async e=>{e.preventDefault();let data={};for(let k of ['code','name','unit','location'])data[k]=$(k).value;for(let k of ['stock','min_stock','target_stock'])data[k]=Number($(k).value);try{await api('/items'+(editing?'/'+editing:''),{method:editing?'PUT':'POST',body:JSON.stringify(data)});msg('itemMsg','اطلاعات کالا ذخیره شد.');resetForm();await loadAll()}catch(e){msg('itemMsg',e.message)}};
+$('moveForm').onsubmit=async e=>{e.preventDefault();try{await api('/movements',{method:'POST',body:JSON.stringify({item_id:Number($('moveItem').value),kind:$('kind').value,quantity:Number($('qty').value),note:$('note').value})});msg('moveMsg','گردش با موفقیت ثبت شد.');$('moveForm').reset();await loadAll()}catch(e){msg('moveMsg',e.message)}};
+async function loadAll(){try{items=await api('/items');let alerts=await api('/alerts'),moves=await api('/movements');$('total').textContent=items.length;$('alertCount').textContent=alerts.length;$('zeroCount').textContent=items.filter(x=>x.stock<=0).length;
+$('items').innerHTML=items.map(x=>`<tr><td>${esc(x.code)}</td><td>${esc(x.name)}</td><td>${x.stock}</td><td>${x.min_stock}</td><td>${x.target_stock}</td><td>${esc(x.unit)}</td><td>${esc(x.location||'-')}</td><td><button class="secondary" onclick="fillItem(${x.id})">ویرایش</button></td></tr>`).join('')||'<tr><td colspan="8">هنوز کالایی ثبت نشده است.</td></tr>';
+$('alerts').innerHTML=alerts.map(x=>`<tr><td>${esc(x.code)}</td><td>${esc(x.name)}</td><td>${x.stock} ${esc(x.unit)}</td><td>${x.min_stock}</td><td><b>${x.suggested_qty} ${esc(x.unit)}</b></td><td><span class="tag ${x.stock<=0?'red':''}">${x.severity}</span></td></tr>`).join('')||'<tr><td colspan="6">در حال حاضر کالایی زیر حداقل موجودی نیست.</td></tr>';
+$('moveItem').innerHTML=items.map(x=>`<option value="${x.id}">${esc(x.code)} - ${esc(x.name)} (موجودی: ${x.stock})</option>`).join('');
+$('movements').innerHTML=moves.map(x=>`<tr><td>${new Date(x.created_at+'Z').toLocaleString('fa-IR')}</td><td>${esc(x.code)} - ${esc(x.item)}</td><td>${x.kind==='in'?'ورود':'خروج'}</td><td>${x.quantity}</td><td>${esc(x.username)}</td><td>${esc(x.note||'-')}</td></tr>`).join('')||'<tr><td colspan="6">گردشی ثبت نشده است.</td></tr>';
+}catch(e){msg('message',e.message)}}
+function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+if(token)showApp();
+</script></body></html>

@@ -1,0 +1,11 @@
+services:
+  warehouse:
+    build: .
+    ports:
+      - "8000:8000"
+    environment:
+      SECRET_KEY: "CHANGE_TO_A_LONG_RANDOM_SECRET"
+      DATABASE_URL: "sqlite:///./warehouse.db"
+    volumes:
+      - ./data:/app
+    restart: unless-stopped
